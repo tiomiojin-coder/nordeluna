@@ -32,6 +32,7 @@ ruby "$SCRIPT_DIR/sync-launcher-plugin.rb" "$GAME_DIR" "$SCRIPT_DIR/../game-plug
 # game's MIDI files with its own SoundFont so those tracks are not silent.
 midi_count=0
 while IFS= read -r -d '' midi_file; do
+  echo "Convertendo MIDI: ${midi_file##*/}"
   ogg_file="${midi_file%.*}.ogg"
   wav_file="$WORK_DIR/midi-$midi_count.wav"
 
@@ -49,6 +50,7 @@ mp3_count=0
 while IFS= read -r -d '' mp3_file; do
   ogg_file="${mp3_file%.*}.ogg"
   if [ ! -f "$ogg_file" ]; then
+    echo "Convertendo MP3: ${mp3_file##*/}"
     ffmpeg -nostdin -loglevel error -y -i "$mp3_file" \
       -map_metadata -1 -c:a libvorbis -q:a 5 "$ogg_file"
     mp3_count=$((mp3_count + 1))
