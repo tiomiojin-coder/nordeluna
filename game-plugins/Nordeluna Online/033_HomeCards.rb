@@ -27,58 +27,128 @@ module NordelunaOnline
         end
       end
 
+      def home_bounds
+        scale=[1.0,Graphics.width/512.0,Graphics.height/384.0].min
+        width,height=(512*scale).round,(384*scale).round
+        [(Graphics.width-width)/2,(Graphics.height-height)/2,width,height]
+      end
+
+      def home_rectangles(width,height)
+        scale=[width/512.0,height/384.0].min
+        cards=4.times.map { |i| [24+(i%2)*238,72+(i/2)*116,226,104] }
+        buttons=4.times.map { |i| [24+i*119,312,107,40] }
+        (cards+buttons).map { |r| r.map { |n| (n*scale).round } }
+      end
+
+      def home_selection(selected,direction)
+        case direction
+        when :up
+          selected>=4 ? 2+(selected-4)/2 : selected>=2 ? selected-2 : 4+selected*2
+        when :down
+          selected<2 ? selected+2 : selected<4 ? 4+(selected-2)*2 : (selected-4)/2
+        else
+          selected<4 ? selected^1 : 4+(selected-4+(direction==:left ? -1 : 1))%4
+        end
+      end
+
+      def home_artwork_bounds
+        return @home_artwork_bounds if @home_artwork_bounds
+        path='Plugins/Nordeluna Online/assets/home-artwork.json'
+        @home_artwork_bounds=File.file?(path) ? JSON.parse(File.binread(path)).fetch('bounds',{}) : {}
+      rescue StandardError
+        @home_artwork_bounds={}
+      end
+
+      def home_icon(bitmap,kind,x,y,size)
+        name='home-icon-'+kind.to_s;crop=home_artwork_bounds[name]
+        width=height=size
+        if crop
+          factor=[size.to_f/crop[2],size.to_f/crop[3]].min
+          width,height=(crop[2]*factor).round,(crop[3]*factor).round
+        end
+        art=asset(name,width,height,crop)
+        if art
+          bitmap.blt(x+(size-width)/2,y+(size-height)/2,art,Rect.new(0,0,width,height))
+        else
+          card_icon(bitmap,kind,x+(size-28)/2,y+(size-28)/2)
+        end
+      end
+
+      def home_text(bitmap,value,x,y,width,height,size,rgb,align=0)
+        bitmap.font.size=size;bitmap.font.color=Color.new(*rgb)
+        bitmap.draw_text(x,y,width,height,ChatPanel.fit(bitmap,value.to_s,width),align)
+      end
+
+      def draw_home_cards(bitmap,selected)
+        width,height=bitmap.width,bitmap.height;scale=[width/512.0,height/384.0].min
+        n=proc { |value| (value*scale).round }
+        bitmap.clear;bitmap.fill_rect(0,0,width,height,Color.new(8,18,34,245))
+        background=asset('home-background',width,height)
+        bitmap.blt(0,0,background,Rect.new(0,0,width,height)) if background
+        home_text(bitmap,'ONLINE',n.call(36),n.call(20),n.call(180),n.call(24),n.call(20),[246,251,255])
+        home_text(bitmap,NordelunaOnline.nickname,n.call(36),n.call(44),n.call(258),n.call(22),n.call(14),[30,55,84])
+        status,rgb=connection_badge
+        bitmap.fill_rect(n.call(304),n.call(51),n.call(6),n.call(6),Color.new(*rgb))
+        home_text(bitmap,status,n.call(316),n.call(43),n.call(86),n.call(23),n.call(11),[36,65,94])
+        draw_coin(bitmap,n.call(402),n.call(44),n.call(20))
+        balance=LunaEconomy.snapshot ? LunaEconomy.snapshot['balance'] : '--'
+        home_text(bitmap,"#{balance} LC",n.call(426),n.call(43),n.call(60),n.call(24),n.call(12),[32,56,83],2)
+        labels=['Praça','Batalhas','Amigos','Loja','Chat','Conexão','Mais','Voltar']
+        notes=[MapChannel.active? ? "#{MapChannel.members} na sala" : 'Entrar na praça','Buscar partida',
+          Friends.badge>0 ? "#{Friends.badge} avisos" : 'Ver meus amigos',LunaEconomy.pending ? 'Compra pendente' : 'Itens e roupas']
+        home_rectangles(width,height).each_with_index do |r,i|
+          x,y,w,h=r;active=selected==i
+          art=asset(active ? 'home-button-selected' : 'home-button-normal',w,h)
+          if art
+            bitmap.blt(x,y,art,Rect.new(0,0,w,h))
+          else
+            ChatPanel.box(bitmap,x,y,w,h,Color.new(*(active ? [29,65,83] : [18,35,51])))
+            bitmap.fill_rect(x,y,n.call(3),h,Color.new(249,211,117)) if active
+          end
+          text_color=active ? [255,232,165] : [241,248,255]
+          if i<4
+            home_icon(bitmap,[:plaza,:battle,:friends,:shop][i],x+n.call(14),y+n.call(22),n.call(60))
+            home_text(bitmap,labels[i],x+n.call(88),y+n.call(29),w-n.call(102),n.call(27),n.call(19),text_color)
+            home_text(bitmap,notes[i],x+n.call(88),y+n.call(59),w-n.call(102),n.call(26),n.call(12),[193,222,242])
+          else
+            home_text(bitmap,labels[i],x+n.call(9),y+n.call(12),w-n.call(18),h-n.call(12),n.call(14),text_color,1)
+          end
+        end
+      end
+
       def home_cards
         previous=$game_temp.in_menu;scene=$scene
         @depth=(@depth || 0)+1;entered=true;$game_temp.in_menu=true;ChatPanel.hide
-        left,top,width,height=bounds
+        left,top,width,height=home_bounds
         screen=ChatPanel.create_sprite(width,height);screen.x=left;screen.y=top;screen.z=96000+@depth
-        gap=8;cw=(width-36)/2;ch=(height-142)/2
-        rectangles=4.times.map { |i| [14+(i%2)*(cw+gap),58+(i/2)*(ch+gap),cw,ch] }
-        rectangles += 4.times.map { |i| [14+(i%2)*(cw+gap),height-70+(i/2)*30,cw,26] }
+        rectangles=home_rectangles(width,height)
         selected=0;signature=nil;touch=nil
         loop do
           Graphics.update;Input.update
           return 11 if $scene!=scene || Input.trigger?(Input::BACK)
-          selected=(selected-2)%8 if Input.trigger?(Input::UP)
-          selected=(selected+2)%8 if Input.trigger?(Input::DOWN)
-          selected^=1 if Input.trigger?(Input::LEFT) || Input.trigger?(Input::RIGHT)
+          selected=home_selection(selected,:up) if Input.trigger?(Input::UP)
+          selected=home_selection(selected,:down) if Input.trigger?(Input::DOWN)
+          selected=home_selection(selected,:left) if Input.trigger?(Input::LEFT)
+          selected=home_selection(selected,:right) if Input.trigger?(Input::RIGHT)
           activated=Input.trigger?(Input::USE)
           point=pointer;local=point && [point[0]-left,point[1]-top]
-          touch=local if pointer_start? && local
+          touch={origin:local,dragged:false} if pointer_start? && local
+          if touch && local
+            touch[:dragged]=true if (local[0]-touch[:origin][0]).abs>=8 || (local[1]-touch[:origin][1]).abs>=8
+          end
           if touch && !pointer_down?
-            if local && (local[0]-touch[0]).abs<8 && (local[1]-touch[1]).abs<8
-              hit=rectangles.index { |r| ChatPanel.inside?(local,r) && ChatPanel.inside?(touch,r) }
+            if local && !touch[:dragged]
+              hit=rectangles.index { |r| ChatPanel.inside?(local,r) && ChatPanel.inside?(touch[:origin],r) }
               if hit;selected=hit;activated=true;end
             end
             touch=nil
           end
           return [0,6,1,12,5,9,:more,11][selected] if activated && selected!=6
           return SocialHub.more if activated && selected==6
-          state=[selected,connection_badge,Friends.badge,MapChannel.members,LunaEconomy.pending,Gifts.pending!=nil]
+          state=[selected,connection_badge,Friends.badge,MapChannel.members,LunaEconomy.pending,Gifts.pending!=nil,NordelunaOnline.nickname,
+            LunaEconomy.snapshot && LunaEconomy.snapshot['balance']]
           next if signature==state
-          bitmap=screen.bitmap;bitmap.clear
-          ChatPanel.box(bitmap,0,0,width,height,color(:BACKGROUND))
-          ChatPanel.text(bitmap,'ONLINE',14,8,160,22,color(:ACCENT))
-          ChatPanel.text(bitmap,ChatPanel.fit(bitmap,NordelunaOnline.nickname,width-28),14,32,width-28,13,color(:MUTED))
-          labels=['Praca','Batalhas','Amigos','Loja','Chat','Conexao','Mais','Voltar']
-          notes=["#{MapChannel.members} na sala",'Procurar ou convidar',Friends.badge>0 ? "#{Friends.badge} avisos" : 'Sua lista de amigos',LunaEconomy.pending ? 'Compra pendente' : 'Itens, ovos e roupas']
-          rectangles.each_with_index do |r,i|
-            x,y,w,h=r;active=selected==i
-            ChatPanel.box(bitmap,x,y,w,h,Color.new(*(active ? [29,65,83] : [18,35,51])))
-            bitmap.fill_rect(x,y,3,h,color(:ACCENT)) if active
-            if i<4
-              card_icon(bitmap,[:plaza,:battle,:friends,:shop][i],x+10,y+10)
-              ChatPanel.text(bitmap,labels[i],x+47,y+9,w-55,18,color(:TEXT))
-              ChatPanel.text(bitmap,ChatPanel.fit(bitmap,notes[i],w-20),x+10,y+h-29,w-20,12,color(:MUTED))
-            else
-              label=labels[i];offset=10
-              if i==5
-                label,rgb=connection_badge
-                bitmap.fill_rect(x+10,y+10,6,6,Color.new(*rgb));offset=24
-              end
-              ChatPanel.text(bitmap,label,x+offset,y,w-offset-6,13,color(:TEXT))
-            end
-          end
+          draw_home_cards(screen.bitmap,selected)
           signature=state
         end
       ensure

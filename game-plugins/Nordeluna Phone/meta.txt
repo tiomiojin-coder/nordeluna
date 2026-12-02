@@ -1,0 +1,7 @@
+Name       = Nordeluna Phone
+Version    = 1.7.1
+Essentials = 21.1
+Requires   = v21.1 Oliveira's Menu,2.0.0
+Requires   = v21.1 Oliveira's Interface,2.1.0
+Requires   = Nordeluna RE Visual Core,1.0.0
+Credits    = Nordeluna

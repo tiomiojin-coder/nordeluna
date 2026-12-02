@@ -24,7 +24,7 @@ module NordelunaOnline
         left,top,width,height=OnlineUI.bounds(2)
         screen=ChatPanel.create_sprite(width,height);screen.x,screen.y=left,top
         OnlineUI.draw_background(screen.bitmap,width,height)
-        ChatPanel.text(screen.bitmap,'Procurando batalha...',18,18,width-36,20,OnlineUI.color(:ACCENT))
+        ChatPanel.text(screen.bitmap,'Procurando batalha...',22,30,width-44,20,OnlineUI.color(:TEXT))
         ChatPanel.text(screen.bitmap,'Mesma versao e mesmas regras',18,62,width-36,14)
         ChatPanel.text(screen.bitmap,'Voltar: cancelar a busca',18,104,width-36,14)
         while reply['state']=='waiting'

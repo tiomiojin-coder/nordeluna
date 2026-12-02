@@ -4,12 +4,30 @@ ui=NordelunaOnline::OnlineUI;channel=NordelunaOnline::MapChannel
 channel.abandon
 $hub_frames=[{keys:[Input::RIGHT]},{keys:[Input::DOWN]},{keys:[Input::USE]}]
 check(ui.home_cards==12,'D-pad could not select Loja')
-left,top,width,height=ui.bounds
-p=[left+22,top+66]
+left,top,width,height=ui.home_bounds
+rect=ui.home_rectangles(width,height)[0]
+p=[left+rect[0]+12,top+rect[1]+12]
 $hub_frames=[{point:p,start:true,down:true},{point:p,down:false}]
 check(ui.home_cards==0,'touch could not select Praca')
-$hub_frames=[{keys:[Input::UP]},{keys:[Input::RIGHT]},{keys:[Input::USE]}]
+$hub_frames=[{keys:[Input::UP]},{keys:[Input::LEFT]},{keys:[Input::USE]}]
 check(ui.home_cards==11 && !ui.modal? && !$game_temp.in_menu,'home cancel leaked modal state')
+seen=[0];queue=[0]
+until queue.empty?
+  selected=queue.shift
+  [:up,:down,:left,:right].each do |direction|
+    next_index=ui.home_selection(selected,direction)
+    check(next_index.between?(0,7),'directional selection escaped the menu')
+    unless seen.include?(next_index);seen<<next_index;queue<<next_index;end
+  end
+end
+check(seen.sort==(0..7).to_a,'a card or footer button is unreachable by controller')
+$hub_frames=[{point:p,start:true,down:true},{point:[p[0]+80,p[1]],down:true},{point:p,down:false},{keys:[Input::BACK]}]
+check(ui.home_cards==11,'dragging away and back activated a card')
+[512,384,320].each do |w|
+  h=w*3/4
+  rectangles=ui.home_rectangles(w,h)
+  rectangles.each { |x,y,rw,rh| check(x>=0 && y>=0 && rw>0 && rh>0 && x+rw<=w && y+rh<=h,'responsive card exceeds canvas') }
+end
 [:connected,:reconnecting,:disconnected].zip(['Conectado','Reconectando','Offline']).each do |state,label|
   channel.instance_variable_set(:@connection_state,state)
   check(ui.connection_badge[0]==label,'connection badge wrong state')

@@ -116,17 +116,17 @@ module NordelunaOnline
             bitmap=screen.bitmap;bitmap.clear
             OnlineUI.draw_background(bitmap,width,height)
             bitmap.font.size=19
-            ChatPanel.text(bitmap,ChatPanel.fit(bitmap,item['title'],width-28),14,10,width-28,19,OnlineUI.color(:ACCENT))
-            OnlineUI.draw_coin(bitmap,width-124,39)
-            ChatPanel.text(bitmap,"#{balance} LC",width-88,44,80,14)
-            ChatPanel.box(bitmap,20,80,124,112,Color.new(15,33,51))
+            ChatPanel.text(bitmap,ChatPanel.fit(bitmap,item['title'],width-44),22,28,width-44,19,OnlineUI.color(:TEXT))
+            OnlineUI.draw_coin(bitmap,width-124,51,24)
+            ChatPanel.text(bitmap,"#{balance} LC",width-96,52,80,14)
+            ChatPanel.box(bitmap,20,80,124,112,Color.new(201,223,243))
             if !icon || !icon.bitmap
               ChatPanel.text(bitmap,item['enabled']==false ? 'Em breve' : 'Sem imagem',28,120,108,14,OnlineUI.color(:MUTED))
             end
             ChatPanel.text(bitmap,item['enabled']==false ? 'Preco: em breve' : "Preco: #{finance[:price]} LC",162,81,width-176,16)
             ChatPanel.text(bitmap,"Seu saldo: #{balance} LC",162,111,width-176,15)
             outcome=item['enabled']==false ? 'Ainda nao esta a venda' : finance[:missing]>0 ? "Faltam: #{finance[:missing]} LC" : "Apos compra: #{finance[:after]} LC"
-            ChatPanel.text(bitmap,outcome,162,141,width-176,15,Color.new(247,214,131))
+            ChatPanel.text(bitmap,outcome,162,141,width-176,15,OnlineUI.color(:ACCENT))
             bitmap.font.size=14
             ChatPanel.wrap(bitmap,labels[index],width-36).first(2).each_with_index { |line,i| ChatPanel.text(bitmap,line,18,204+i*22,width-36,14) }
             names=[finance[:buyable] ? 'Comprar' : item['enabled']==false ? 'Em breve' : 'Sem saldo',favorite ? 'Desfavoritar' : 'Favoritar','Voltar']

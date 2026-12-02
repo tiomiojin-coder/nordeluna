@@ -25,6 +25,16 @@ ruby.rb_string_value_cstr.argtypes = [ctypes.POINTER(ctypes.c_size_t)]
 ruby.rb_string_value_cstr.restype = ctypes.c_char_p
 
 chunks = [("support", (HERE / "support.fixture").read_text(encoding="utf-8"))]
+art_metadata = (updater_core.ROOT / 'game-plugins/Nordeluna Online/assets/home-artwork.json').read_bytes().hex()
+chunks.append(('artwork metadata in memory', '''
+module ArtworkMetadataFixture
+  def binread(path,*args)
+    return [%s].pack("H*") if path.to_s.end_with?('/assets/home-artwork.json')
+    super
+  end
+end
+File.singleton_class.prepend(ArtworkMetadataFixture)
+''' % json.dumps(art_metadata)))
 engine = GAME / "_extracted_scripts"
 prefixes = ["000_", "001_", "015_", "035_", "100_", "103_", "104_", "105_", "106_", "107_", "108_", "109_", "110_", "111_", "112_", "114_", "116_", "117_", "118_", "119_", "124_", "125_", "126_", "127_", "129_", "130_", "133_", "135_", "273_", "274_", "275_", "276_", "277_"]
 for prefix in prefixes:

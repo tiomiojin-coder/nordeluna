@@ -134,3 +134,12 @@ EventHandlers.add(:on_frame_update,:nordeluna_story_guard,proc { NordelunaOnline
 def pbNordelunaWardrobe
   NordelunaOnline::Wardrobe.open
 end
+
+# Short enough for an XP event Script box; keep error handling out of maps.
+def pbLojaLuna
+  NordelunaOnline::Wardrobe.online_allowed!
+  NordelunaOnline::LunaEconomy.shop
+rescue NordelunaOnline::Error => error
+  pbMessage(error.message)
+  false
+end

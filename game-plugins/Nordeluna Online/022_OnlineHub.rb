@@ -2,24 +2,26 @@ module NordelunaOnline
   # One visual language and one input loop for touch, keyboard and controllers.
   module OnlineUI
     BACKGROUND = [9,20,33,248].freeze
-    ACCENT = [101,222,235].freeze
-    TEXT = [232,240,248].freeze
-    MUTED = [156,177,195].freeze
+    ACCENT = [22,85,123].freeze
+    TEXT = [30,55,84].freeze
+    MUTED = [65,88,112].freeze
     STATES = {"available"=>["Disponivel",[100,218,171]], "busy"=>["Ocupado",[244,190,102]],
               "battle"=>["Em batalha",[238,137,134]], "trade"=>["Em troca",[169,164,240]]}.freeze
     class << self
       def modal?; (@depth || 0)>0; end
       def color(key); Color.new(*const_get(key)); end
-      def asset(name,width,height)
+      def asset(name,width,height,crop=nil)
         @art ||= {}
-        return @art[name] if @art.key?(name)
-        @art[name]=nil
+        key=[name,width,height,crop]
+        return @art[key] if @art.key?(key)
+        @art[key]=nil
         path="Plugins/Nordeluna Online/assets/#{name}.png"
         return unless File.file?(path)
         source=Bitmap.new(path)
         target=Bitmap.new(width,height)
-        target.stretch_blt(Rect.new(0,0,width,height),source,Rect.new(0,0,source.width,source.height))
-        @art[name]=target
+        rect=crop ? Rect.new(*crop) : Rect.new(0,0,source.width,source.height)
+        target.stretch_blt(Rect.new(0,0,width,height),source,rect)
+        @art[key]=target
       rescue StandardError
         target.dispose if target && !target.disposed?
         nil
@@ -27,20 +29,67 @@ module NordelunaOnline
         source.dispose if source && !source.disposed?
       end
       def draw_background(bitmap,width,height)
-        art=asset('menu-background',512,384)
+        bitmap.instance_variable_set(:@nordeluna_light_panel,true)
+        bitmap.fill_rect(0,0,width,height,Color.new(8,18,34,245))
+        art=asset('home-background',512,384)
         if art
           bitmap.stretch_blt(Rect.new(0,0,width,height),art,Rect.new(0,0,512,384))
         else
-          ChatPanel.box(bitmap,0,0,width,height,color(:BACKGROUND))
+          ChatPanel.box(bitmap,0,0,width,height,Color.new(220,235,249))
         end
       end
-      def draw_coin(bitmap,x,y)
-        art=asset('luna-coin',32,32)
-        bitmap.blt(x,y,art,Rect.new(0,0,32,32)) if art
+      def draw_coin(bitmap,x,y,size=32)
+        crop=home_artwork_bounds['luna-coin']
+        w=h=size
+        if crop
+          factor=[size.to_f/crop[2],size.to_f/crop[3]].min
+          w,h=(crop[2]*factor).round,(crop[3]*factor).round
+        end
+        art=asset('luna-coin',w,h,crop)
+        bitmap.blt(x+(size-w)/2,y+(size-h)/2,art,Rect.new(0,0,w,h)) if art
+      end
+      def draw_button(bitmap,label,rectangle,active=false,size=16,align=1)
+        x,y,width,height=rectangle
+        art=asset(active ? 'home-button-selected' : 'home-button-normal',width,height)
+        if art
+          bitmap.blt(x,y,art,Rect.new(0,0,width,height))
+        else
+          ChatPanel.box(bitmap,x,y,width,height,Color.new(22,54,97))
+        end
+        bitmap.font.size=size
+        bitmap.font.color=Color.new(*(active ? [255,232,165] : [241,248,255]))
+        # RGSS font baselines sit high in shallow rectangles: leave top padding.
+        padding=width<60 ? 3 : 12
+        bitmap.draw_text(x+padding,y+8,width-padding*2,[height-8,22].max,ChatPanel.fit(bitmap,label,width-padding*2),align)
+      end
+      def draw_choices(bitmap,title,subtitle,options,selected,offset,count)
+        width,height=bitmap.width,bitmap.height
+        draw_background(bitmap,width,height)
+        ChatPanel.text(bitmap,ChatPanel.fit(bitmap,title,width-80),22,28,width-80,19,color(:TEXT))
+        subtitle_width=width-151
+        bitmap.font.size=12
+        ChatPanel.text(bitmap,ChatPanel.fit(bitmap,subtitle.to_s,subtitle_width),22,55,subtitle_width,12,color(:MUTED))
+        draw_coin(bitmap,width-122,51,22)
+        balance=defined?(LunaEconomy) && LunaEconomy.snapshot ? LunaEconomy.snapshot['balance'] : '--'
+        ChatPanel.text(bitmap,"#{balance} LC",width-96,53,75,12,color(:TEXT))
+        draw_button(bitmap,'X',[width-49,25,30,28],false,13)
+        options.slice(offset,count).each_with_index do |label,i|
+          draw_button(bitmap,label,[14,84+i*38,width-28,34],selected==offset+i,16,0)
+        end
+        maximum=[options.length-count,0].max
+        if maximum>0
+          track=count*38-5
+          bitmap.fill_rect(width-9,86,2,track,Color.new(165,191,216))
+          thumb=[track*count/options.length,12].max
+          bitmap.fill_rect(width-9,86+(track-thumb)*offset/maximum,2,thumb,color(:ACCENT))
+        end
+        bitmap.font.size=11
+        hint='Setas: escolher / Confirmar: abrir / Voltar: sair'
+        ChatPanel.text(bitmap,ChatPanel.fit(bitmap,hint,width-40),20,height-48,width-40,11,color(:MUTED))
       end
       def bounds(count=nil)
         width,height=[424,Graphics.width-24].min,[344,Graphics.height-24].min
-        height=[height,count*34+110].min if count
+        height=[height,count*38+122].min if count
         [(Graphics.width-width)/2,(Graphics.height-height)/2,width,height]
       end
       def pointer
@@ -64,10 +113,10 @@ module NordelunaOnline
         screen.x,screen.y=left,top
         screen.z=96000+@depth
         selected=offset=0
-        row_height=34
-        count=[(height-110)/row_height,1].max
+        row_height=38
+        count=[(height-122)/row_height,1].max
         maximum=[options.length-count,0].max
-        closing=[width-43,9,32,32]
+        closing=[width-49,25,30,28]
         heading,*details=title.to_s.split("\n")
         subtitle ||= details.join(" / ")
         signature=nil
@@ -93,9 +142,9 @@ module NordelunaOnline
           if touch && !pointer_down?
             if !touch[:dragged] && local && ChatPanel.inside?(local,closing)
               return cancel
-            elsif !touch[:dragged] && local && local[0].between?(14,width-15) && local[1]>=72
-              index=offset+((local[1]-72)/row_height).floor
-              return index if index<options.length && local[1]<72+count*row_height
+            elsif !touch[:dragged] && local && local[0].between?(14,width-15) && local[1]>=84
+              index=offset+((local[1]-84)/row_height).floor
+              return index if index<options.length && local[1]<84+count*row_height && (local[1]-84)%row_height<34
             end
             touch=nil
           end
@@ -113,35 +162,7 @@ module NordelunaOnline
           if signature!=state
             bitmap=screen.bitmap
             bitmap.clear
-            draw_background(bitmap,width,height)
-            bitmap.fill_rect(8,0,width-16,2,color(:ACCENT))
-            bitmap.font.size=20
-            ChatPanel.text(bitmap,ChatPanel.fit(bitmap,heading,width-77),14,8,width-77,20,color(:ACCENT))
-            bitmap.font.size=13
-            subtitle_width=width-145
-            ChatPanel.text(bitmap,ChatPanel.fit(bitmap,subtitle.to_s,subtitle_width),14,36,subtitle_width,13,color(:MUTED))
-            draw_coin(bitmap,width-125,31)
-            balance=defined?(LunaEconomy) && LunaEconomy.snapshot ? LunaEconomy.snapshot['balance'] : '--'
-            ChatPanel.text(bitmap,"#{balance} LC",width-89,36,80,13,Color.new(247,214,131))
-            ChatPanel.button(bitmap,"X",closing)
-            options.slice(offset,count).each_with_index do |label,i|
-              y=72+i*row_height
-              active=selected==offset+i
-              ChatPanel.box(bitmap,14,y,width-28,30,Color.new(*(active ? [30,69,88] : [18,35,51])))
-              bitmap.fill_rect(14,y+4,2,22,color(:ACCENT)) if active
-              bitmap.font.size=16
-              ChatPanel.text(bitmap,ChatPanel.fit(bitmap,label,width-62),25,y+3,width-62,16,color(:TEXT))
-              ChatPanel.text(bitmap,">",width-34,y+3,20,16,color(:MUTED))
-            end
-            if maximum>0
-              track=count*row_height-5
-              bitmap.fill_rect(width-7,74,2,track,Color.new(38,59,75))
-              thumb=[track*count/options.length,12].max
-              bitmap.fill_rect(width-7,74+(track-thumb)*offset/maximum,2,thumb,color(:ACCENT))
-            end
-            hint=maximum>0 ? "Arraste para rolar / toque para escolher" : "Toque para escolher / voltar para fechar"
-            hint="Setinhas: escolher / Confirmar: abrir / Voltar: sair"
-            ChatPanel.text(bitmap,hint,14,height-28,width-28,11,color(:MUTED))
+            draw_choices(bitmap,heading,subtitle,options,selected,offset,count)
             signature=state
           end
         end

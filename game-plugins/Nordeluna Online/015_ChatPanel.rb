@@ -42,8 +42,13 @@ module NordelunaOnline
 
       def text(bitmap, value, x, y, width, size = 16, color = nil)
         bitmap.font.size = size
-        bitmap.font.color = color || Color.new(237, 244, 255)
+        bitmap.font.color = color || (bitmap.instance_variable_get(:@nordeluna_light_panel) ? OnlineUI.color(:TEXT) : Color.new(237, 244, 255))
         bitmap.draw_text(x, y, width, [size + 10, 26].max, value.to_s)
+      end
+
+      def panel_color(key)
+        return OnlineUI.color(key) if defined?(OnlineUI)
+        Color.new(*(key==:TEXT ? [30,55,84] : [65,88,112]))
       end
 
       def mouse_click
@@ -63,6 +68,7 @@ module NordelunaOnline
       end
 
       def button(bitmap, label, rectangle)
+        return OnlineUI.draw_button(bitmap,label,rectangle,false,rectangle[2]<90 ? 14 : 16) if defined?(OnlineUI) && bitmap.instance_variable_get(:@nordeluna_light_panel)
         x, y, width, height = rectangle
         box(bitmap, x, y, width, height, Color.new(31, 58, 78))
         bitmap.font.size = width < 90 ? 14 : 16
@@ -219,13 +225,11 @@ module NordelunaOnline
           else
             box(bitmap, 0, 0, width, height, Color.new(9, 20, 33, 248))
           end
-          bitmap.fill_rect(8, 0, width - 16, 2, Color.new(78, 192, 211))
           title = kind == :chat ? "Chat da sala" : "Diagnostico Online"
-          text(bitmap, title, 14, 7, width - 28, 19, Color.new(156, 235, 242))
+          text(bitmap, title, 20, 27, width - 40, 19, panel_color(:TEXT))
           subtitle = kind == :chat ? "#{MapChannel.room_name} / #{MapChannel.members} online / #{MapChannel.connection_label}" : "Versoes, conexao e ultimo erro"
           bitmap.font.size = 13
-          text(bitmap, fit(bitmap, subtitle, width - 100), 14, 29, width - 100, 13, Color.new(156, 177, 195))
-          bitmap.fill_rect(14, 54, width - 28, 1, Color.new(40, 62, 80))
+          text(bitmap, fit(bitmap, subtitle, width - 100), 20, 52, width - 100, 12, panel_color(:MUTED))
           bitmap.font.size = 16
           rows = if kind == :chat
                    chat_rows(bitmap, width - 48)
@@ -233,24 +237,24 @@ module NordelunaOnline
                    diagnostic_lines.flat_map { |line| wrap(bitmap, line, width - 40).map { |part| [part, :body, false] } }
                  end
           rows = [["Nenhuma mensagem ainda. Diga oi!", :body, false]] if rows.empty?
-          visible_rows = [(height - 130) / 22, 1].max
+          visible_rows = [(height - 166) / 22, 1].max
           maximum = [rows.length - visible_rows, 0].max
           scroll = [[scroll, 0].max, maximum].min
           start = kind == :chat ? maximum - scroll : scroll
           start += 1 while start < rows.length - 1 && rows[start][1] == :space
           rows.slice(start, visible_rows).to_a.each_with_index do |(line, style, own), i|
             next if style == :space
-            y = 64 + i * 22
+            y = 82 + i * 22
             if kind == :chat
-              bitmap.fill_rect(14, y, width - 28, 22, own ? Color.new(21, 48, 61) : Color.new(18, 34, 50))
-              bitmap.fill_rect(14, y, 2, 22, own ? Color.new(111, 188, 157) : Color.new(65, 113, 143))
+              bitmap.fill_rect(14, y, width - 28, 22, own ? Color.new(202,231,228) : Color.new(219,233,247))
+              bitmap.fill_rect(14, y, 2, 22, own ? Color.new(37,125,101) : Color.new(55,112,160))
             end
-            color = style == :author ? (own ? Color.new(137, 221, 179) : Color.new(117, 207, 232)) : Color.new(232, 240, 248)
+            color = style == :author ? (own ? Color.new(25,106,82) : Color.new(28,84,133)) : panel_color(:TEXT)
             text(bitmap, line, 23, y - 2, width - 46, style == :author ? 13 : 16, color)
           end
-          up, down = [width - 64, 29, 26, 24], [width - 34, 29, 26, 24]
+          up, down = [width - 82, 50, 30, 28], [width - 48, 50, 30, 28]
           button_width = (width - 40) / 3
-          first, second, last = [10, height - 40, button_width, 30], [20 + button_width, height - 40, button_width, 30], [30 + button_width * 2, height - 40, button_width, 30]
+          first, second, last = [14, height - 54, button_width-4, 30], [24 + button_width, height - 54, button_width-4, 30], [34 + button_width * 2, height - 54, button_width-4, 30]
           button(bitmap, "^", up)
           button(bitmap, "v", down)
           button(bitmap, kind == :chat ? "Escrever" : "Testar", first)
@@ -261,7 +265,7 @@ module NordelunaOnline
           notice = MapChannel.notice
           hint = notice || "Esq/dir: botoes | Confirmar: usar | Cima/baixo: historico"
           bitmap.font.size = 12
-          text(bitmap, fit(bitmap, hint, width - 28), 14, height - 68, width - 28, 12, Color.new(173, 188, 201))
+          text(bitmap, fit(bitmap, hint, width - 40), 20, height - 82, width - 40, 12, panel_color(:MUTED))
           point = mouse_click
           point = [point[0] - left, point[1] - top] if point
           break if Input.trigger?(Input::BACK) || inside?(point, last) || (Input.trigger?(Input::USE) && focus==2)
