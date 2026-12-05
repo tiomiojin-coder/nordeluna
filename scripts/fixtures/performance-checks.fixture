@@ -14,7 +14,7 @@ prefs.set(:decorations,0);renderer.refresh($clock);renderer.update
 quality_check(renderer.instance_variable_get(:@lights).empty?,'disabled lights still allocated')
 quality_check(renderer.instance_variable_get(:@fog).visible==false && renderer.instance_variable_get(:@rays).visible==false,'disabled decorations still visible')
 quality_check(renderer.instance_variable_get(:@particles).length==6,'decorations switched off atmospheric particles too')
-quality_check(renderer.instance_variable_get(:@sound).last==:forest,'visual budgets changed ambient audio')
+quality_check(renderer.instance_variable_get(:@sound).last.nil?,'disabled atmosphere audio was restarted by visual budgets')
 mud=NordelunaMudTerrain::FootstepSprite.new($game_map,3,3,1)
 quality_check(mud.disposed? && mud.bitmap.disposed?,'disabled mud visual not released')
 prefs.set(:decorations,1);renderer.refresh($clock);renderer.update
